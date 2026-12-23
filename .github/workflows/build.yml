@@ -1,0 +1,111 @@
+# Runs when the kibosh repository pushes a version tag here: builds that same tag of its code.
+name: Build
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-22.04 } # The oldest one, so that it runs with older versions of glibc.
+          - { name: macOS, os: macos-15 }
+          - { name: Windows, os: windows-2022 }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      FEATURES: ${{ matrix.name == 'Linux' && '--features x11' || '' }}
+      # Windows does not come with the C runtime of Visual Studio.
+      RUSTFLAGS: ${{ matrix.name == 'Windows' && '-C target-feature=+crt-static' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Markox36/kibosh
+          ref: ${{ github.ref }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+      - if: matrix.name == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig-dev libxkbcommon-dev libxkbcommon-x11-dev
+      - run: cargo test --release --locked $FEATURES
+      - run: cargo build --release --locked $FEATURES
+      - run: mkdir dist
+
+      - name: Package for Linux
+        if: matrix.name == 'Linux'
+        run: |
+          mkdir kibosh
+          cp target/release/kibosh assets/kibosh.png assets/kibosh.desktop kibosh
+          tar -czf dist/kibosh-linux-x86_64.tar.gz kibosh
+
+      - name: Package for Windows
+        if: matrix.name == 'Windows'
+        run: 7z a dist/kibosh-windows-x86_64.zip ./target/release/kibosh.exe
+
+      - name: Package for macOS
+        if: matrix.name == 'macOS'
+        run: |
+          rustup target add x86_64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin
+          app=Kibosh.app/Contents
+          mkdir -p $app/MacOS $app/Resources kibosh.iconset
+          lipo -create -output $app/MacOS/kibosh target/release/kibosh target/x86_64-apple-darwin/release/kibosh
+          for size in 16 32 128 256; do
+            sips -z $size $size assets/kibosh.png --out kibosh.iconset/icon_${size}x$size.png
+          done
+          sips -z 256 256 assets/kibosh.png --out kibosh.iconset/icon_128x128@2x.png
+          iconutil -c icns -o $app/Resources/kibosh.icns kibosh.iconset
+          version=${GITHUB_REF_NAME#v}
+          cat > $app/Info.plist <<END
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleName</key><string>Kibosh</string>
+            <key>CFBundleIdentifier</key><string>io.github.markox36.kibosh</string>
+            <key>CFBundleExecutable</key><string>kibosh</string>
+            <key>CFBundleIconFile</key><string>kibosh</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>$version</string>
+            <key>CFBundleVersion</key><string>${version%%-*}</string>
+            <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict></plist>
+          END
+          plutil -lint $app/Info.plist
+          codesign --force --sign - Kibosh.app
+          codesign --verify --strict Kibosh.app
+          ditto -c -k --keepParent Kibosh.app dist/kibosh-macos-universal.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case $GITHUB_REF_NAME in *-*) kind=--prerelease ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag $kind \
+            --title "Kibosh ${GITHUB_REF_NAME#v}" \
+            --notes "[How to install it](https://github.com/$GITHUB_REPOSITORY#install)"

@@ -25,7 +25,7 @@ jobs:
       # Windows does not come with the C runtime of Visual Studio.
       RUSTFLAGS: ${{ matrix.name == 'Windows' && '-C target-feature=+crt-static' || '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: Markox36/kibosh
           ref: ${{ github.ref }}
@@ -84,7 +84,7 @@ jobs:
           codesign --verify --strict Kibosh.app
           ditto -c -k --keepParent Kibosh.app dist/kibosh-macos-universal.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
           path: dist/*
@@ -98,7 +98,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true

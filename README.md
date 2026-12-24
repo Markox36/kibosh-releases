@@ -11,7 +11,24 @@ This repository only holds the downloads. Kibosh is made on Linux; the macOS and
 
 ### Linux
 
-`kibosh-linux-x86_64.tar.gz`, for Wayland and X11, with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36). The default font is [JetBrainsMono Nerd Font](https://www.nerdfonts.com/font-downloads); you can choose another one in the settings.
+For Wayland and X11, with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36). The default font is [JetBrainsMono Nerd Font](https://www.nerdfonts.com/font-downloads); you can choose another one in the settings.
+
+The files with `x86_64` are for Intel and AMD processors. On ARM, take the ones with `aarch64` and change it in the commands too.
+
+**Debian, Ubuntu and derivatives**: `kibosh-linux-x86_64.deb`. Open it with the software center, or:
+
+```sh
+sudo apt install ./kibosh-linux-x86_64.deb
+```
+
+**Any distribution, without installing**: `kibosh-linux-x86_64.AppImage`.
+
+```sh
+chmod +x kibosh-linux-x86_64.AppImage
+./kibosh-linux-x86_64.AppImage
+```
+
+**Other distributions, in the applications menu**: `kibosh-linux-x86_64.tar.gz`.
 
 ```sh
 tar -xzf kibosh-linux-x86_64.tar.gz
@@ -24,7 +41,7 @@ sed "s|^Exec=.*|Exec=$HOME/.local/bin/kibosh|" kibosh.desktop > ~/.local/share/a
 
 ### macOS
 
-`kibosh-macos-universal.zip`, for Apple and Intel processors. Unzip it and move `Kibosh.app` to Applications. It is not signed with an Apple certificate, so macOS blocks it the first time. To allow it:
+`kibosh-macos-universal.dmg`, for Apple and Intel processors. Open it and drag Kibosh to Applications. It is not signed with an Apple certificate, so macOS blocks it the first time. To allow it:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/Kibosh.app
@@ -32,6 +49,6 @@ xattr -dr com.apple.quarantine /Applications/Kibosh.app
 
 ### Windows
 
-`kibosh-windows-x86_64.zip`, for Windows 10 and 11. Unzip it and open `kibosh.exe`. It is not signed, so SmartScreen may warn you: **More info** → **Run anyway**.
+`kibosh-windows-x86_64-setup.exe`, for Windows 10 and 11. It installs Kibosh for your user, without administrator rights, and adds it to the Start menu. It is not signed, so SmartScreen may warn you: **More info** → **Run anyway**.
 
 PowerShell does not tell the system its current folder, so there the tabs show the folder where it started.

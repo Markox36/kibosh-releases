@@ -1,4 +1,5 @@
 # Runs when the kibosh repository pushes a version tag here: builds that same tag of its code.
+# Linux x86_64 is not here: scripts/release-x86_64.sh of that repository builds it and adds it to the release.
 name: Build
 on:
   push:
@@ -11,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Linux, os: ubuntu-22.04 } # The oldest one, so that it runs with older versions of glibc.
+          - { name: Linux ARM, os: ubuntu-22.04-arm } # The oldest one, so that it runs with older versions of glibc.
           - { name: macOS, os: macos-15 }
           - { name: Windows, os: windows-2022 }
     name: ${{ matrix.name }}
@@ -21,7 +22,7 @@ jobs:
       run:
         shell: bash
     env:
-      FEATURES: ${{ matrix.name == 'Linux' && '--features x11' || '' }}
+      FEATURES: ${{ matrix.name == 'Linux ARM' && '--features x11' || '' }}
       # Windows does not come with the C runtime of Visual Studio.
       RUSTFLAGS: ${{ matrix.name == 'Windows' && '-C target-feature=+crt-static' || '' }}
     steps:
@@ -31,7 +32,7 @@ jobs:
           ref: ${{ github.ref }}
           ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
           persist-credentials: false
-      - if: matrix.name == 'Linux'
+      - if: matrix.name == 'Linux ARM'
         run: |
           sudo apt-get update
           sudo apt-get install -y libfontconfig-dev libxkbcommon-dev libxkbcommon-x11-dev
@@ -39,16 +40,18 @@ jobs:
       - run: cargo build --release --locked $FEATURES
       - run: mkdir dist
 
-      - name: Package for Linux
-        if: matrix.name == 'Linux'
-        run: |
-          mkdir kibosh
-          cp target/release/kibosh assets/kibosh.png assets/kibosh.desktop kibosh
-          tar -czf dist/kibosh-linux-x86_64.tar.gz kibosh
+      - name: Package for Linux ARM
+        if: matrix.name == 'Linux ARM'
+        run: scripts/package-linux.sh "${GITHUB_REF_NAME#v}"
 
       - name: Package for Windows
         if: matrix.name == 'Windows'
-        run: 7z a dist/kibosh-windows-x86_64.zip ./target/release/kibosh.exe
+        env:
+          MSYS_NO_PATHCONV: 1 # Otherwise bash turns the options that start with / into paths.
+        run: |
+          iscc "/DVersion=${GITHUB_REF_NAME#v}" assets/kibosh.iss
+          ./dist/kibosh-windows-x86_64-setup.exe /VERYSILENT
+          cmp target/release/kibosh.exe "$LOCALAPPDATA/Programs/Kibosh/kibosh.exe"
 
       - name: Package for macOS
         if: matrix.name == 'macOS'
@@ -82,7 +85,10 @@ jobs:
           plutil -lint $app/Info.plist
           codesign --force --sign - Kibosh.app
           codesign --verify --strict Kibosh.app
-          ditto -c -k --keepParent Kibosh.app dist/kibosh-macos-universal.zip
+          mkdir dmg
+          mv Kibosh.app dmg
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname Kibosh -srcfolder dmg -format UDZO dist/kibosh-macos-universal.dmg
 
       - uses: actions/upload-artifact@v7
         with:

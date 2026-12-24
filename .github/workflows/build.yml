@@ -7,7 +7,32 @@ on:
 permissions:
   contents: read
 jobs:
+  # First, so that a version without its section in CHANGELOG.md stops here. A prerelease takes the one of its version.
+  notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      notes: ${{ steps.notes.outputs.notes }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: Markox36/kibosh
+          ref: ${{ github.ref }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+      - id: notes
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          version=${version%%-*}
+          notes=$(awk -v title="## $version" '/^## /{on = $0 == title; next} on' CHANGELOG.md)
+          if [ -z "$notes" ]; then
+            echo "::error::CHANGELOG.md has nothing about $version"
+            exit 1
+          fi
+          printf 'notes<<END_OF_NOTES\n%s\nEND_OF_NOTES\n' "$notes" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: notes
     strategy:
       fail-fast: false
       matrix:
@@ -98,7 +123,7 @@ jobs:
           retention-days: 1
 
   release:
-    needs: build
+    needs: [notes, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -110,8 +135,12 @@ jobs:
           merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ needs.notes.outputs.notes }}
         run: |
           case $GITHUB_REF_NAME in *-*) kind=--prerelease ;; esac
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag $kind \
             --title "Kibosh ${GITHUB_REF_NAME#v}" \
-            --notes "[How to install it](https://github.com/$GITHUB_REPOSITORY#install)"
+            --notes "## New
+          $NOTES
+
+          [How to install it](https://github.com/$GITHUB_REPOSITORY#install)"

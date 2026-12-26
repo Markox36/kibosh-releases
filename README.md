@@ -52,3 +52,9 @@ xattr -dr com.apple.quarantine /Applications/Kibosh.app
 `kibosh-windows-x86_64-setup.exe`, for Windows 10 and 11. It installs Kibosh for your user, without administrator rights, and adds it to the Start menu. It is not signed, so SmartScreen may warn you: **More info** → **Run anyway**.
 
 PowerShell does not tell the system its current folder, so there the tabs show the folder where it started.
+
+### Android
+
+`kibosh-android.apk`, for Android 8 or later: an app to see and use the terminals open on your computer. Download and open it on the phone; Android asks to allow installing from the browser.
+
+Then, in Kibosh on the computer, turn on **Settings → Mobile → Phone access**, press **Show QR** and scan it with the app. Both have to be on the same network. The connection is not encrypted: on networks you do not trust, use [Tailscale](https://tailscale.com) or a VPN.

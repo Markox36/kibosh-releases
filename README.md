@@ -9,6 +9,8 @@ This repository only holds the downloads. Kibosh is made on Linux; the macOS and
 
 ## Install
 
+Since version 0.1.5, Kibosh says at the bottom of the sidebar when there is a new version, and updates with a click. To go from an older version to 0.1.5, install it again as below.
+
 ### Linux
 
 For Wayland and X11, with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36). The default font is [JetBrainsMono Nerd Font](https://www.nerdfonts.com/font-downloads); you can choose another one in the settings.

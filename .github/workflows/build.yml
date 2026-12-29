@@ -1,5 +1,6 @@
 # Runs when the kibosh repository pushes a version tag here: builds that same tag of its code.
-# Linux x86_64 is not here: scripts/release-x86_64.sh of that repository builds it and adds it to the release.
+# Linux x86_64 and Android are not here: scripts/release-x86_64.sh of that repository builds them, adds them to the draft
+# that this leaves and publishes it. Published from here, the latest version would be without those files for a while.
 name: Build
 on:
   push:
@@ -138,7 +139,7 @@ jobs:
           NOTES: ${{ needs.notes.outputs.notes }}
         run: |
           case $GITHUB_REF_NAME in *-*) kind=--prerelease ;; esac
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag $kind \
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag $kind \
             --title "Kibosh ${GITHUB_REF_NAME#v}" \
             --notes "## New
           $NOTES
